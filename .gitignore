@@ -1,0 +1,37 @@
+__pycache__/
+*.py[cod]
+*.so
+*.pyd
+*.egg-info/
+
+# Local data, assets, and checkpoints. Do not commit these.
+data/
+processed_data/
+GT_uv/
+assets/idol_cache/
+pretrained/
+checkpoints/
+logs/
+outputs/
+wandb/
+
+# Model weights and generated artifacts.
+*.ckpt
+*.pth
+*.pt
+*.safetensors
+*.npy
+*.npz
+*.pkl
+*.zip
+*.tar
+*.tar.gz
+*.mp4
+*.avi
+*.mov
+*.png
+*.jpg
+*.jpeg
+
+# Licensed SMPL-X files should be downloaded by users from the official site.
+lib/models/deformers/smplx/SMPLX/

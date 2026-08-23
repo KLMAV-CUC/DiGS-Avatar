@@ -1,0 +1,49 @@
+# Core training stack. Install a CUDA-compatible PyTorch build first if needed.
+torch>=2.1
+torchvision
+torchaudio
+pytorch-lightning>=2.2
+lightning>=2.2
+torchmetrics
+
+# Diffusion / foundation models.
+diffusers
+transformers
+accelerate
+xformers
+timm
+einops
+omegaconf
+
+# 3D / geometry / rendering utilities.
+pytorch3d
+trimesh
+scikit-image
+kornia
+opencv-python
+simple-knn
+smplx
+pyrender
+PyOpenGL
+PyOpenGL-accelerate
+
+# Metrics and visualization.
+lpips
+numpy
+scipy
+pillow
+imageio
+matplotlib
+tqdm
+pandas
+
+# Optional foreground matting / preprocessing.
+rembg
+onnxruntime-gpu
+
+# Optional modules used only when enabling the corresponding experimental paths:
+# sam2
+#
+# The Gaussian renderer also requires diff-gaussian-rasterization. Install the
+# CUDA extension that matches your environment, for example from the official
+# 3D Gaussian Splatting rasterizer repository or your IDOL-compatible fork.

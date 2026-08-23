@@ -1,0 +1,239 @@
+# DiGS teacher training config.
+# Replace all ./pretrained, ./checkpoints, and ./processed_data paths with your local files.
+
+model:
+  target: teacher_model.DiGSTeacherModel
+  params:
+    dino_encoder_config:
+      output_dim: 32
+      hidden_dims: 64
+      dinov3_repo_or_dir: ./pretrained/dinov3
+      dinov3_weights: ./pretrained/dinov3_vitb16.pth
+
+    vae_encoder_config:
+      vae_type: AutoencoderDC
+      vae_pretrained: ./pretrained/vae_dc
+      finetune_out_channels: 32
+
+    projector_config:
+      params:
+        uv_map_size: 1024
+        image_size: [896, 640]
+        focal_length: 1120
+
+    neck_config:
+      target: lib.models.transformer_sa.neck.MultiViewFusionNeck
+      params:
+        embed_dim: 38
+        output_embed_dim: 256
+        final_output_dim: 32
+        num_queries: 1024
+        depth: 4
+        num_heads: 8
+        mlp_ratio: 4.0
+        norm_layer: torch.nn.LayerNorm
+
+    enhance_config:
+      target: lib.models.transformer_sa.progressive_gasa_with_texture.ProgressiveGASA
+      params:
+        d_vae: 32
+        d_app: 768
+        total_num_hidden_states: 12
+        dim: 512
+        out_channels: 512
+        num_heads: 8
+        dropout: 0.3
+        stage_resolutions: [32, 64, 128]
+        stage_layers: [4, 4, 4]
+        dim_feedforward: 2048
+        mlp_ratio: 4.0
+        norm_layer: torch.nn.LayerNorm
+
+    idol_decoder_config:
+      target: lib.models.decoders.uvmaps_decoder.UVNDecoder_gender
+      params:
+        base_layers: [16, 64]
+        density_layers: [64, 1]
+        offset_layers: [64, 64, 3]
+        scale_layers: [64, 3]
+        radius_layers: [64, 7]
+        rot_layers: [64, 3]
+        color_layers: [16, 64, 3]
+        gender: neutral
+        image_size: [640, 896]
+        bg_color: 1
+        focal: 1120
+        interp_mode: bilinear
+        is_sub2: true
+        reshape_type: VitHead
+        is_training: true
+        vithead_param:
+          in_channels: 512
+          out_channels: 32
+          deconv_out_channels: [512, 256, 128]
+          deconv_kernel_sizes: [3, 3, 3]
+          conv_out_channels: [64, 32]
+          conv_kernel_sizes: [3, 3]
+        refiner_param:
+          in_size: 1024
+          in_dim: 32
+          out_dim: 32
+          out_size: 1024
+          num_style_feat: 512
+          num_mlp: 8
+          channel_scale: 1
+          small: true
+        fix_sigma: false
+        use_texture_detail_refiner: true
+        texture_detail_channels: 64
+        texture_detail_strength: 0.15
+        use_clothing_shell: true
+        clothing_shell_layers: 2
+        clothing_shell_offset: 0.035
+        clothing_shell_opacity_scale: 0.75
+        clothing_shell_radius_scale: 1.10
+
+    vae_ckpt_path: ./checkpoints/teacher_init.ckpt
+    dino_encoder_ckpt_path: null
+
+    finetune_dino_encoder: false
+    dino_encoder_lr: 1.0e-5
+    finetune_vae_encoder: false
+    vae_encoder_lr: 1.0e-5
+    finetune_neck: true
+    neck_lr: 1.0e-5
+    finetune_enhance: true
+    enhance_lr: 1.0e-5
+    finetune_idol_decoder: false
+    idol_decoder_lr: 1.0e-5
+    finetune_idol_vithead: true
+    idol_vithead_lr: 1.0e-5
+    finetune_idol_refiner: true
+    idol_refiner_lr: 1.0e-5
+
+    use_projected_texture: true
+    finetune_decoder_texture_fusion: true
+    decoder_texture_fusion_lr: 1.0e-5
+
+    # Residual blending prevents Enhance/Refiner from overwhelming the UV latent.
+    use_enhance_residual_blend: true
+    enhance_residual_scale: 0.25
+    enhance_bypass_prob: 0.25
+    use_refiner_residual_blend: true
+    refiner_residual_scale: 0.25
+    refiner_bypass_prob: 0.1
+    log_teacher_dependency_stats: true
+
+    # Disabled in the public baseline because noisy SMPL residual training can
+    # damage face/hand details without reliable mask/keypoint supervision.
+    use_smpl_condition_token: false
+    use_smpl_calibration: false
+    smpl_param_dim: 189
+    smpl_condition_dim: 256
+    smpl_calibration_hidden_dim: 512
+    smpl_calibration_lr: 1.0e-5
+
+    init_iter: 50
+    vis_freq: 100
+    val_perceptual_metric_interval: 5
+    val_debug_every_n_batches: 10
+    empty_cache_after_validation: true
+
+    loss_config:
+      lambda_mse: 1.0
+      lambda_lpips: 1.0
+      lpips_type: torchmetrics
+      lpips_path: null
+      lambda_offset: 0.5
+
+      lambda_l1: 0.0
+      lambda_grad: 0.0
+      lambda_highfreq: 0.0
+      synthetic_pixel_loss_weight: 0.0
+      synthetic_perceptual_loss_weight: 0.0
+      synthetic_detail_loss_weight: 0.0
+      synthetic_regularization_weight: 0.0
+      lambda_face_l1: 0.0
+      lambda_face_grad: 0.0
+      lambda_face_highfreq: 0.0
+      lambda_hand_l1: 0.0
+      lambda_hand_grad: 0.0
+      lambda_head_lpips: 0.0
+      lambda_head_highfreq: 0.0
+      lambda_identity: 0.0
+      lambda_smpl_silhouette: 0.0
+      lambda_smpl_keypoint_2d: 0.0
+      lambda_ssim: 0.0
+      lambda_scale: 0.0
+      lambda_sigma: 0.0
+
+    optimizer_config:
+      target: torch.optim.AdamW
+      params:
+        weight_decay: 0.05
+        betas: [0.9, 0.99]
+
+dataset:
+  target: lib.datasets.dataloader.DataModuleFromConfig
+  params:
+    batch_size: 2
+    num_workers: 8
+    val_num_workers: 0
+    train:
+      target: lib.datasets.MultiViewAvatarDataset
+      params:
+        data_prefix: null
+        cache_path:
+          - ./processed_data/deepfashion_train.npy
+        specific_observation_num: 24
+        better_range: true
+        crop: true
+        scan_color_aug: true
+        scan_color_aug_prob: 0.85
+        scan_brightness_range: [0.88, 1.14]
+        scan_contrast_range: [0.78, 1.32]
+        scan_saturation_range: [0.78, 1.38]
+        scan_local_contrast_range: [0.02, 0.14]
+        scan_sharpness_range: [0.02, 0.20]
+        first_is_front: true
+        if_include_video_ref_img: true
+        prob_include_video_ref_img: 0.2
+        use_sam2_head_masks: false
+        img_res: [896, 640]
+        target_img_res: [896, 640]
+    validation:
+      target: lib.datasets.MultiViewAvatarDataset
+      params:
+        data_prefix: null
+        cache_path:
+          - ./processed_data/SIZER_val.npy
+        load_imgs: true
+        specific_observation_num: 24
+        better_range: false
+        first_is_front: true
+        scan_color_aug: false
+        use_sam2_head_masks: false
+        img_res: [896, 640]
+        target_img_res: [896, 640]
+
+lightning:
+  trainer:
+    max_steps: 560000
+    precision: bf16-mixed
+    accumulate_grad_batches: 8
+    log_every_n_steps: 50
+    check_val_every_n_epoch: 1
+    limit_val_batches: 50
+    num_sanity_val_steps: 0
+    benchmark: true
+    gradient_clip_val: 1.0
+    gradient_clip_algorithm: norm
+  modelcheckpoint:
+    params:
+      every_n_train_steps: 200
+      save_top_k: -1
+      save_last: true
+      monitor: val_enhance/total_loss
+      mode: min
+      filename: step{step:06d}
+  callbacks: {}

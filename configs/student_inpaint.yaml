@@ -1,0 +1,312 @@
+# DiGS student UV-diffusion training config.
+
+model:
+  target: student_inpaint_model.DiGSStudentInpaintModel
+  params:
+    dino_encoder_config:
+      output_dim: 32
+      hidden_dims: 64
+      dinov3_repo_or_dir: ./pretrained/dinov3
+      dinov3_weights: ./pretrained/dinov3_vitb16.pth
+
+    vae_encoder_config:
+      vae_type: AutoencoderDC
+      vae_pretrained: ./pretrained/vae_dc
+      finetune_out_channels: 32
+
+    projector_config:
+      uv_map_size: 32
+      image_size: [896, 640]
+      focal_length: 1120
+
+    enhance_config:
+      target: lib.models.transformer_sa.progressive_gasa_with_texture.ProgressiveGASA
+      params:
+        d_vae: 32
+        d_app: 768
+        total_num_hidden_states: 12
+        dim: 512
+        out_channels: 512
+        num_heads: 8
+        dropout: 0.3
+        stage_resolutions: [32, 64, 128]
+        stage_layers: [4, 4, 4]
+        dim_feedforward: 2048
+        mlp_ratio: 4.0
+        norm_layer: torch.nn.LayerNorm
+
+    idol_decoder_config:
+      target: lib.models.decoders.uvmaps_decoder.UVNDecoder_gender
+      params:
+        base_layers: [16, 64]
+        density_layers: [64, 1]
+        offset_layers: [64, 64, 3]
+        scale_layers: [64, 3]
+        radius_layers: [64, 7]
+        rot_layers: [64, 3]
+        color_layers: [16, 64, 3]
+        gender: neutral
+        image_size: [640, 896]
+        bg_color: 1
+        focal: 1120
+        interp_mode: bilinear
+        is_sub2: true
+        reshape_type: VitHead
+        is_training: true
+        vithead_param:
+          in_channels: 512
+          out_channels: 32
+          deconv_out_channels: [512, 256, 128]
+          deconv_kernel_sizes: [3, 3, 3]
+          conv_out_channels: [64, 32]
+          conv_kernel_sizes: [3, 3]
+        refiner_param:
+          in_size: 1024
+          in_dim: 32
+          out_dim: 32
+          out_size: 1024
+          num_style_feat: 512
+          num_mlp: 8
+          channel_scale: 1
+          small: true
+        fix_sigma: false
+        use_texture_detail_refiner: true
+        texture_detail_channels: 64
+        texture_detail_strength: 0.15
+        use_clothing_shell: true
+        clothing_shell_layers: 2
+        clothing_shell_offset: 0.035
+        clothing_shell_opacity_scale: 0.75
+        clothing_shell_radius_scale: 1.10
+
+    diffusion_model_config:
+      model: SanaMS_1600M_P1_D20
+      in_channels: 32
+      out_channels: 32
+      hidden_size: 2240
+      depth: 20
+      num_heads: 20
+      patch_size: 1
+      mlp_ratio: 2.5
+      learn_sigma: false
+      pred_sigma: false
+      caption_channels: 64
+      model_max_length: 560
+      aspect_ratio_type: ASPECT_RATIO_1024
+      multi_scale: true
+      attn_type: linear
+      ffn_type: glumbconv
+      mlp_acts: [silu, silu, null]
+      use_pe: false
+      qk_norm: false
+      class_dropout_prob: 0.1
+      mixed_precision: bf16
+      fp32_attention: true
+      pag_applied_layers: [8]
+      y_norm: false
+      y_norm_scale_factor: 1.0
+
+    # Use "unet" for the SANA ablation.
+    diffusion_backend: sana
+    unet_config:
+      base_channels: 128
+      channel_mult: [1, 2, 4]
+      time_embed_dim: 256
+
+    diffusion_scheduler_config:
+      target: diffusion.scheduler.iddpm.Scheduler
+      params:
+        noise_schedule: linear_flow
+        predict_flow_v: true
+        learn_sigma: false
+        pred_sigma: false
+        diffusion_steps: 1000
+        flow_shift: 3.0
+        logit_mean: 0.0
+        logit_std: 1.0
+        vis_sampler: flow_dpm-solver
+
+    getuv_pretrained_path: ./checkpoints/teacher.ckpt
+    sana_pretrained_path: ./pretrained/Sana_Sprint_1.6B_1024px.pth
+    diffusion_pretrained_path: null
+    protect_teacher_modules_from_diffusion_ckpt: true
+    diffusion_ckpt_load_prefixes: [diffusion_model.]
+
+    # teacher_gt trains against exported GT UV features. Use projected_uv or
+    # render_only for no-teacher ablations.
+    student_target_mode: teacher_gt
+
+    learning_rate: 1.0e-5
+    diffusion_loss_lambda: 1.0
+    image_loss_lambda: 0.5
+    lambda_mse: 1.0
+    lambda_lpips: 1.0
+    lambda_l1: 0.0
+    lambda_ssim: 0.0
+    lambda_offset: 0.5
+    lambda_highfreq: 0.0
+    lambda_latent_highfreq: 0.0
+
+    use_projected_texture_in_decoder: true
+    use_projected_rgb_in_decoder: true
+    decoder_projected_texture_size: 1024
+    finetune_decoder_texture_fusion: true
+    decoder_texture_fusion_lr: 1.0e-5
+
+    synthetic_pixel_loss_weight: 0.2
+    synthetic_perceptual_loss_weight: 0.5
+    synthetic_detail_loss_weight: 0.5
+    synthetic_regularization_weight: 0.5
+
+    freeze_diffusion_backbone: false
+    full_finetune_diffusion: true
+    train_diffusion_y_embedder: true
+    condition_train_keywords: []
+    diffusion_lr: 1.0e-6
+    condition_lr: 1.0e-6
+    enhance_lr: 1.0e-6
+
+    use_enhance_residual_blend: true
+    enhance_residual_scale: 0.25
+    enhance_bypass_prob: 0.10
+    use_refiner_residual_blend: true
+    refiner_residual_scale: 0.25
+    refiner_bypass_prob: 0.05
+
+    training_stage: diffusion_only
+    phase_switch_step: 2000
+    image_loss_ramp_steps: 2500
+    min_diffusion_loss_weight_with_image: 0.25
+    enable_diffusion_stage_vis: true
+    diffusion_vis_max_views: 5
+
+    weighting_scheme: logit_normal
+    logit_mean: 0.0
+    logit_std: 1.0
+
+    confidence_blur_kernel: 5
+    confidence_quality_penalty: 0.5
+    confidence_max: 0.75
+    confidence_power: 1.5
+    confidence_min_valid_latent: 1.0e-6
+    confidence_boundary_penalty: 0.35
+    confidence_boundary_kernel: 5
+    confidence_invisible_loss_boost: 0.5
+
+    # Robustness to estimated SMPL/camera errors.
+    smpl_perturb_prob: 0.7
+    smpl_global_orient_noise_std: 0.025
+    smpl_body_pose_noise_std: 0.02
+    smpl_trans_noise_std: 0.01
+    smpl_shape_noise_std: 0.01
+    camera_perturb_prob: 0.35
+    camera_rot_noise_std: 0.01
+    camera_trans_noise_std: 0.005
+    camera_focal_noise_std: 0.01
+    camera_principal_noise_std: 0.005
+    projected_uv_dropout_prob: 0.10
+    projected_uv_patch_dropout_prob: 0.20
+    projected_uv_noise_std: 0.01
+    visibility_corrupt_prob: 0.20
+
+    dino_condition_dropout_prob: 0.10
+    vae_condition_dropout_prob: 0.10
+    normal_condition_dropout_prob: 0.05
+    cfg_train_uncond_prob: 0.10
+    val_cfg_scale: 2.0
+    cfg_rescale: 0.25
+    force_unconditional_condition: false
+
+    compute_val_uv_consistency: true
+    uv_consistency_size: 256
+    uv_consistency_max_pairs: 6
+    uv_consistency_min_overlap: 0.01
+
+    diffusion_forward_fp32: true
+    force_diffusion_model_fp32: true
+    condition_clip_value: 12.0
+    latent_clip_value: 8.0
+    skip_nonfinite_checkpoint_tensors: true
+    debug_check_params_every_n_steps: 100
+    stop_on_nonfinite_grad: true
+    debug_nan_checks: true
+    debug_nan_every_n_steps: 1
+
+    optimizer_config:
+      lr: 1.0e-6
+      weight_decay: 0.001
+      eps: 1.0e-6
+      betas: [0.9, 0.999]
+
+    vis_freq: 100
+    val_sampling_steps: 10
+    logdir: logs
+
+dataset:
+  target: lib.datasets.dataloader.DataModuleFromConfig
+  params:
+    batch_size: 1
+    num_workers: 8
+    train:
+      target: lib.datasets.avatar_dataset_gtuv.AvatarDataset
+      params:
+        data_prefix: null
+        cache_path:
+          - ./processed_data/deepfashion_train.npy
+        specific_observation_num: 24
+        first_is_front: true
+        better_range: true
+        if_include_video_ref_img: true
+        prob_include_video_ref_img: 0.5
+        img_res: [896, 640]
+        target_img_res: [896, 640]
+        crop: true
+        scan_color_aug: true
+        scan_color_aug_prob: 0.85
+        scan_brightness_range: [0.88, 1.14]
+        scan_contrast_range: [0.78, 1.32]
+        scan_saturation_range: [0.78, 1.38]
+        scan_local_contrast_range: [0.02, 0.14]
+        scan_sharpness_range: [0.02, 0.20]
+        load_gt_uv: true
+        gt_uv_dir: ./GT_uv/train
+        gt_uv_suffix: .pt
+    validation:
+      target: lib.datasets.avatar_dataset_gtuv.AvatarDataset
+      params:
+        data_prefix: null
+        cache_path:
+          - ./processed_data/SIZER_val.npy
+        load_imgs: true
+        specific_observation_num: 7
+        first_is_front: true
+        better_range: false
+        fixed_views: true
+        img_res: [896, 640]
+        target_img_res: [896, 640]
+        scan_color_aug: false
+        load_gt_uv: false
+        gt_uv_dir: ./GT_uv/val
+        gt_uv_suffix: .pt
+
+lightning:
+  trainer:
+    max_steps: 560000
+    precision: bf16-mixed
+    accumulate_grad_batches: 4
+    log_every_n_steps: 50
+    check_val_every_n_epoch: 1
+    limit_val_batches: 50
+    num_sanity_val_steps: 0
+    benchmark: true
+    gradient_clip_val: 0.5
+    gradient_clip_algorithm: norm
+  modelcheckpoint:
+    params:
+      every_n_train_steps: 400
+      save_top_k: -1
+      save_last: true
+      monitor: val/total_image_loss
+      mode: min
+      filename: step{step:06d}
+  callbacks: {}
