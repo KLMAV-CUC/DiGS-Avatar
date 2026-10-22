@@ -56,6 +56,12 @@ The repository does **not** redistribute datasets or third-party licensed model 
 
 We use the **VAE provided by SANA (AutoencoderDC)** as the latent encoder. Please download the corresponding SANA VAE checkpoint together with the SANA diffusion weights, and update the corresponding paths in `configs/` before running the code.
 
+### Pretrained Checkpoints
+
+- **Student checkpoint**: [Google Drive](https://drive.google.com/file/d/1r4S8JQgAT8ARrjG2VDjxxb6YS0CYwr0U/view?usp=sharing)
+
+Download the student checkpoint and place it at `checkpoints/student.ckpt` before running inference.
+
 ### Data Preparation
 
 ```bash
