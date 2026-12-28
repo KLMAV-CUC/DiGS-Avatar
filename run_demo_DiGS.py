@@ -1000,10 +1000,10 @@ def _sample_decoder_code(args, model, ref_image_hwc, ref_camera, ref_smpl_params
         x_curr = confidence * vae_latents + (1.0 - confidence) * torch.randn_like(vae_latents)
 
         B = vae_latents.shape[0]
-        num_steps = args.diffusion_steps or int(getattr(model.hparams, "val_sampling_steps", 10))
+        num_steps = args.diffusion_steps or int(getattr(model.hparams, "val_sampling_steps", 20))
         num_steps = max(1, int(num_steps))
         dt = 1.0 / num_steps
-        cfg_scale = float(getattr(model.hparams, "val_cfg_scale", 1.0))
+        cfg_scale = float(getattr(model.hparams, "val_cfg_scale", 0.1))
 
         for step_idx in tqdm(range(num_steps), desc="Sampling"):
             t_value = 1.0 - step_idx / num_steps

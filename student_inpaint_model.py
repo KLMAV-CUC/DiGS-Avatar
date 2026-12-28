@@ -328,14 +328,14 @@ class DiGSStudentInpaintModel(pl.LightningModule):
         vae_condition_dropout_prob: float = 0.10,
         normal_condition_dropout_prob: float = 0.05,
         cfg_train_uncond_prob: float = 0.10,
-        val_cfg_scale: float = 1.0,
+        val_cfg_scale: float = 0.1,
         cfg_rescale: float = 0.0,
         force_unconditional_condition: bool = False,
         compute_val_uv_consistency: bool = True,
         uv_consistency_size: int = 256,
         uv_consistency_max_pairs: int = 6,
         uv_consistency_min_overlap: float = 0.01,
-        val_sampling_steps: int = 10,
+        val_sampling_steps: int = 20,
         diffusion_forward_fp32: bool = True,
         force_diffusion_model_fp32: bool = True,
         condition_clip_value: float = 12.0,
@@ -2134,7 +2134,7 @@ class DiGSStudentInpaintModel(pl.LightningModule):
                         y,
                         mask_cond,
                         batch_idx=batch_idx,
-                        cfg_scale=float(getattr(self.hparams, "val_cfg_scale", 1.0)),
+                        cfg_scale=float(getattr(self.hparams, "val_cfg_scale", 0.1)),
                     )
                     x_denoised = x_curr - v_pred * dt
 
